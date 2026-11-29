@@ -1,0 +1,31 @@
+services:
+  trading-core:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: trading_ohye_core
+    env_file:
+      - .env
+    environment:
+      - PORT=3000
+      - DATA_DIR=/data/market
+      - USER_STATE_DIR=/data/user
+      - RUST_LOG=info
+    ports:
+      - "3000:3000"
+    volumes:
+      - market_data:/data/market
+      - user_state:/data/user
+    restart: unless-stopped
+
+  trading-test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles:
+      - test
+    command: ["node", "--test", "dist/tests/engine.test.js"]
+
+volumes:
+  market_data:
+  user_state:

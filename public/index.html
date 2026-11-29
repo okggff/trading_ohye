@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>trading_ohye - Desktop Order-Flow &amp; Blind Market Replay Terminal</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!--
+    [Top Terminal Header]
+
+    Contains exchange and market selector trigger, active symbol and provenance badge,
+    24 timeframe buttons, chart mode switcher, and blind replay controls.
+  -->
+  <header class="terminal-header">
+    <div class="brand-group">
+      <span class="brand-title">TRADING_OHYE</span>
+      <button id="btn-open-exchanges" class="btn-header">Exchanges &amp; Venues</button>
+      <select id="select-symbol" class="select-control" aria-label="Trading Pair">
+        <option value="BTCUSDT">BTCUSDT</option>
+        <option value="ETHUSDT">ETHUSDT</option>
+        <option value="SOLUSDT">SOLUSDT</option>
+      </select>
+      <span id="badge-provenance" class="badge provenance-real">REAL DATA</span>
+      <span id="badge-active-venues" class="venue-summary">BINANCEF</span>
+    </div>
+
+    <div class="timeframe-group">
+      <select id="select-timeframe" class="select-control" aria-label="Timeframe">
+        <option value="1s">1s</option>
+        <option value="5s">5s</option>
+        <option value="15s">15s</option>
+        <option value="30s">30s</option>
+        <option value="1m" selected>1m</option>
+        <option value="3m">3m</option>
+        <option value="5m">5m</option>
+        <option value="15m">15m</option>
+        <option value="30m">30m</option>
+        <option value="1h">1h</option>
+        <option value="4h">4h</option>
+        <option value="1D">1D</option>
+      </select>
+      <select id="select-chart-mode" class="select-control" aria-label="Chart Type">
+        <option value="candles">Candlesticks + Volume Profile</option>
+        <option value="hollow">Hollow Candles</option>
+        <option value="heikin">Heikin Ashi</option>
+        <option value="footprint">Bid x Ask Footprint Cluster</option>
+        <option value="heatmap">Bookmap Liquidity Heatmap + Bubbles</option>
+      </select>
+      <label class="toggle-label">
+        <input type="checkbox" id="chk-vwap" checked /> VWAP/EMA
+      </label>
+      <label class="toggle-label">
+        <input type="checkbox" id="chk-bubbles" checked /> Bubbles
+      </label>
+    </div>
+
+    <div class="replay-bar">
+      <button id="btn-random-day" class="btn-accent" title="Generate Random Blind Historical Day">
+        Random Blind Day
+      </button>
+      <button id="btn-step-back" class="btn-icon" title="Step Back 1 Candle (Left Arrow)">-1</button>
+      <button id="btn-play-pause" class="btn-primary" title="Play / Pause Replay (Space)">Play</button>
+      <button id="btn-step-fwd" class="btn-icon" title="Step Forward 1 Candle (Right Arrow)">+1</button>
+      <select id="select-speed" class="select-control" aria-label="Replay Speed">
+        <option value="0.25">0.25x</option>
+        <option value="0.5">0.5x</option>
+        <option value="1" selected>1x</option>
+        <option value="2">2x</option>
+        <option value="5">5x</option>
+        <option value="10">10x</option>
+        <option value="20">20x</option>
+      </select>
+      <span id="replay-status-text" class="replay-meta">BLIND MODE</span>
+    </div>
+  </header>
+
+  <!--
+    [Main Workspace Grid]
+
+    Divides the terminal into the central order-flow chart canvas,
+    right-side DOM ladder and order entry panel, and bottom analytics dock.
+  -->
+  <main class="workspace-grid">
+    <section class="chart-panel">
+      <div class="chart-telemetry" id="chart-telemetry">
+        Loading market telemetry...
+      </div>
+      <div class="canvas-wrapper">
+        <canvas id="main-chart-canvas"></canvas>
+      </div>
+      <div class="cvd-wrapper">
+        <canvas id="cvd-chart-canvas"></canvas>
+      </div>
+    </section>
+
+    <!--
+      [Side Panel Dock]
+
+      Displays Depth of Market (DOM) order book ladder, liquidity wall markers,
+      and realistic paper-trading order entry ticket.
+    -->
+    <aside class="side-panel">
+      <div class="panel-section">
+        <div class="panel-title-row">
+          <h3>DOM / Order Book</h3>
+          <span id="dom-imbalance-badge" class="badge">Imb 0%</span>
+        </div>
+        <div id="dom-ladder" class="dom-ladder"></div>
+      </div>
+
+      <div class="panel-section">
+        <div class="panel-title-row">
+          <h3>Paper Order Entry</h3>
+          <span id="account-equity-badge" class="equity-text">$100,000.00</span>
+        </div>
+        <div class="order-form">
+          <div class="form-row">
+            <label for="ord-type">Type</label>
+            <select id="ord-type" class="select-control">
+              <option value="market">Market</option>
+              <option value="limit">Limit (Queue Checked)</option>
+              <option value="stop">Stop</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="ord-qty">Size</label>
+            <input type="number" id="ord-qty" class="input-control" value="0.25" step="0.05" min="0.001" />
+          </div>
+          <div class="form-row">
+            <label for="ord-price">Limit/Stop Price</label>
+            <input type="number" id="ord-price" class="input-control" placeholder="Market" step="0.5" />
+          </div>
+          <div class="form-row">
+            <label for="ord-leverage">Leverage</label>
+            <input type="number" id="ord-leverage" class="input-control" value="5" min="1" max="50" />
+          </div>
+          <div class="form-row two-col">
+            <div>
+              <label for="ord-sl">Stop-Loss</label>
+              <input type="number" id="ord-sl" class="input-control" placeholder="Optional" />
+            </div>
+            <div>
+              <label for="ord-tp">Take-Profit</label>
+              <input type="number" id="ord-tp" class="input-control" placeholder="Optional" />
+            </div>
+          </div>
+          <div class="btn-order-group">
+            <button id="btn-buy" class="btn-buy" title="Shortcut: B">Buy / Long (B)</button>
+            <button id="btn-sell" class="btn-sell" title="Shortcut: S">Sell / Short (S)</button>
+          </div>
+          <div class="btn-order-group">
+            <button id="btn-flatten" class="btn-secondary" title="Shortcut: F">Close All (F)</button>
+            <button id="btn-cancel-all" class="btn-secondary" title="Shortcut: C">Cancel Orders (C)</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!--
+      [Bottom Multi-Tab Dock]
+
+      Provides tabs for Positions and Open Orders, Footprint and Volume Profile Matrix,
+      Trade Journal and Export/Import, Training Calendar Heatmap, Download Manager, and QA Suite.
+    -->
+    <section class="bottom-panel">
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="tab-positions">Positions &amp; Orders</button>
+        <button class="tab-btn" data-tab="tab-orderflow">Footprint &amp; Profile Matrix</button>
+        <button class="tab-btn" data-tab="tab-journal">Trade Journal &amp; Analytics</button>
+        <button class="tab-btn" data-tab="tab-calendar">Training Calendar</button>
+        <button class="tab-btn" data-tab="tab-downloads">Data Download Manager</button>
+        <button class="tab-btn" data-tab="tab-qa">Automated QA Dashboard</button>
+      </div>
+
+      <div id="tab-positions" class="tab-content active">
+        <div class="split-tables">
+          <div>
+            <h4>Active Positions</h4>
+            <table class="data-table" id="table-positions">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Side</th>
+                  <th>Size</th>
+                  <th>Entry</th>
+                  <th>Mark</th>
+                  <th>Liq Price</th>
+                  <th>Unrealized PnL</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div>
+            <h4>Open &amp; Queue-Gated Orders</h4>
+            <table class="data-table" id="table-orders">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Side</th>
+                  <th>Type</th>
+                  <th>Price</th>
+                  <th>Size</th>
+                  <th>Queue Ahead</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-orderflow" class="tab-content">
+        <div class="split-tables">
+          <div>
+            <h4>Active Bar Bid x Ask Footprint Cluster</h4>
+            <table class="data-table" id="table-footprint">
+              <thead>
+                <tr>
+                  <th>Price Level</th>
+                  <th>Bid Vol (Sell)</th>
+                  <th>Ask Vol (Buy)</th>
+                  <th>Delta</th>
+                  <th>Imbalance / Microstructure</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div>
+            <h4>Visible Range Volume &amp; Delta Profile</h4>
+            <div id="profile-summary-metrics" class="metrics-strip"></div>
+            <table class="data-table" id="table-profile">
+              <thead>
+                <tr>
+                  <th>Price Bin</th>
+                  <th>Total Vol</th>
+                  <th>Buy Vol</th>
+                  <th>Sell Vol</th>
+                  <th>Delta</th>
+                  <th>Classification</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-journal" class="tab-content">
+        <div class="journal-toolbar">
+          <div id="analytics-kpi-strip" class="metrics-strip"></div>
+          <div class="export-actions">
+            <a href="/api/export/csv" class="btn-header" download>Export CSV</a>
+            <a href="/api/export/json" class="btn-header" target="_blank">Export JSON</a>
+          </div>
+        </div>
+        <table class="data-table" id="table-journal">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Venue</th>
+              <th>Pair</th>
+              <th>Side</th>
+              <th>Entry</th>
+              <th>Exit</th>
+              <th>Size</th>
+              <th>Fees</th>
+              <th>Slippage</th>
+              <th>Net PnL</th>
+              <th>R-Mult</th>
+              <th>Mode / Date</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div id="tab-calendar" class="tab-content">
+        <div id="calendar-heatmap-grid" class="calendar-grid"></div>
+      </div>
+
+      <div id="tab-downloads" class="tab-content">
+        <div class="download-controls">
+          <button id="btn-download-new" class="btn-primary">Download Selected Pair Historical Archive</button>
+        </div>
+        <table class="data-table" id="table-downloads">
+          <thead>
+            <tr>
+              <th>Job ID</th>
+              <th>Exchange</th>
+              <th>Pair</th>
+              <th>Date Range</th>
+              <th>Data Types</th>
+              <th>Records</th>
+              <th>Duplicates Filtered</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div id="tab-qa" class="tab-content">
+        <table class="data-table" id="table-qa">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Subsystem</th>
+              <th>Verification Check</th>
+              <th>Status</th>
+              <th>Audit Details</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!--
+    [Exchange Selection Modal]
+
+    Organizes venues into Spot, Futures, and Coin Perpetuals with individual
+    checkboxes, category All toggles, and live integration indicators.
+  -->
+  <div id="modal-exchanges" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Market &amp; Exchange Selection System</h2>
+        <button id="btn-close-exchanges" class="btn-icon">X</button>
+      </div>
+      <p class="modal-subtitle">
+        Select multiple exchanges simultaneously to aggregate order-flow data.
+        Unconnected exchanges are explicitly labeled and never fabricated.
+      </p>
+      <div class="exchange-columns" id="exchange-columns-container"></div>
+      <div class="modal-footer">
+        <button id="btn-apply-exchanges" class="btn-primary">Apply Venue Selection</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

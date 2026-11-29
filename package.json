@@ -1,0 +1,33 @@
+{
+  "name": "trading_ohye",
+  "version": "0.1.0",
+  "description": "Desktop trading terminal, order-flow analytics, paper-trading execution simulator, and blind historical market replay prototype.",
+  "type": "module",
+  "license": "MIT",
+  "author": "okggff",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "files": [
+    "dist",
+    "public"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "npx tsc",
+    "typecheck": "npx tsc --noEmit",
+    "start": "node dist/src/server.js",
+    "test": "npx tsc && node --test dist/tests/engine.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}
